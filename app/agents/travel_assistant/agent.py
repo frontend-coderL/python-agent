@@ -14,13 +14,18 @@ from app.infrastructure.llm import call_llm
 class AgentStep:
     """记录智能体单步输出的结构化结果。"""
 
+    # thought 是模型当前这一步的思考说明。
     thought: str
+    # action 是真正要执行的动作，比如调用工具或 Finish[...]。
     action: str
 
 
 def parse_agent_output(agent_output: str) -> AgentStep:
     """解析智能体输出，确保满足 Thought/Action 的结构要求。"""
 
+    # 这里用正则把模型输出拆成两部分：
+    # 1. Thought: 解释当前为什么这么做
+    # 2. Action: 真正可执行的动作
     thought_match = re.search(
         r"Thought:\s*(.+?)\s*Action:",
         agent_output,
@@ -39,6 +44,7 @@ def parse_agent_output(agent_output: str) -> AgentStep:
 def parse_finish_action(action: str) -> str:
     """解析 Finish[...] 动作并提取最终答案。"""
 
+    # Finish[...] 表示 Agent 认为信息已经足够，可以直接回答用户。
     match = re.fullmatch(r"Finish\[(.*)\]", action, re.DOTALL)
     if not match:
         raise ValueError(f"无法解析 Finish 动作：{action}")
@@ -48,6 +54,9 @@ def parse_finish_action(action: str) -> str:
 def parse_tool_action(action: str) -> tuple[str, dict[str, str]]:
     """把函数调用形式的 Action 解析为函数名和参数字典。"""
 
+    # 这里把 get_weather(city="北京") 解析成：
+    # function_name = "get_weather"
+    # arguments = {"city": "北京"}
     match = re.fullmatch(r"([a-zA-Z_][a-zA-Z0-9_]*)\((.*)\)", action)
     if not match:
         raise ValueError(f"无法解析工具调用：{action}")
@@ -73,11 +82,15 @@ def run_agent(
 ) -> list[str]:
     """执行旅行助手的循环推理，直到返回 Finish 结果。"""
 
+    # prompt_history 会持续累积上下文，类似前端里的会话状态。
+    # 每次循环都会把最新的 Observation 追加进去，再交给模型继续推理。
     prompt_history = [f"用户请求: {user_request}"]
+    # transcript 用来保存打印给用户看的完整运行轨迹。
     transcript: list[str] = []
 
     for step_index in range(1, max_steps + 1):
         transcript.append(f"--- 循环 {step_index} ---")
+        # 把历史上下文拼成一个完整 prompt，交给模型决定下一步动作。
         full_prompt = "\n".join(prompt_history)
         llm_output = call_llm(
             system_prompt=AGENT_SYSTEM_PROMPT,
@@ -88,11 +101,14 @@ def run_agent(
 
         transcript.append("模型输出:")
         transcript.append(llm_output)
+        # 模型原始输出也要放回上下文，这样下一轮模型能“看到自己上一步说了什么”。
         prompt_history.append(llm_output)
 
         try:
             step = parse_agent_output(llm_output)
         except ValueError:
+            # 这里不直接崩掉，而是把格式错误包装成 Observation 再喂回模型，
+            # 让模型在下一轮自己纠正输出格式。
             observation = (
                 "错误: 未能解析到 Action 字段。请确保回复严格遵循 "
                 "'Thought: ... Action: ...' 格式。"
@@ -104,6 +120,7 @@ def run_agent(
             continue
 
         if step.action.startswith("Finish[") and step.action.endswith("]"):
+            # 一旦模型给出 Finish[...]，说明循环结束，不再调用工具。
             final_answer = parse_finish_action(step.action)
             transcript.append(f"Final Answer: {final_answer}")
             return transcript
@@ -111,6 +128,7 @@ def run_agent(
         try:
             function_name, arguments = parse_tool_action(step.action)
         except ValueError:
+            # 这里和上面的格式错误处理思路一样：把错误作为 Observation 返给模型。
             observation = (
                 "错误: 未能解析工具调用。请确保 Action 使用 "
                 'function_name(arg_name="arg_value") 格式。'
@@ -122,10 +140,12 @@ def run_agent(
             continue
 
         if function_name in tools:
+            # 通过工具名从注册表里找到实际函数并执行。
             observation = tools[function_name](**arguments)
         else:
             observation = f"错误:未定义的工具 '{function_name}'"
 
+        # 工具执行结果会变成下一轮推理的输入。
         observation_str = f"Observation: {observation}"
         transcript.append(observation_str)
         transcript.append("=" * 40)
