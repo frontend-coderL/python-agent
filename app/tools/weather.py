@@ -1,7 +1,7 @@
-"""定义天气查询工具。
+"""天气工具定义。
 
-这个文件故意保持很薄，只做一层“工具名包装”。
-这样 Agent 调用的是统一的工具接口，而不是直接依赖外部天气服务实现。
+这个文件位于工具层，负责向 Agent 暴露统一的天气查询工具接口。
+在当前 demo 里，它只是对天气基础设施调用做了一层薄包装。
 """
 
 from app.infrastructure.weather import query_current_weather_summary
