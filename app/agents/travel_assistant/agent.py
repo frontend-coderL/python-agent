@@ -1,4 +1,29 @@
-"""实现旅行助手的提示词、解析与行动循环。"""
+"""实现旅行助手的提示词、解析与行动循环。
+
+这个文件可以看成整个 demo 的“核心大脑”。
+如果你第一次学习 Agent，先理解这个文件，再看工具层和模型层会更容易。
+
+一轮循环的数据流如下：
+
+1. 从 `user_request` 开始，先放进 `prompt_history`
+2. 把 `prompt_history` 拼成一个完整 prompt
+3. 调用 `call_llm()`，让模型产出一对 `Thought / Action`
+4. 解析 `Action`
+5. 如果 `Action` 是工具调用，就去 `tools` 注册表里找到对应函数执行
+6. 工具返回的结果会被包装成 `Observation`
+7. 把 `Observation` 追加回 `prompt_history`
+8. 再进入下一轮循环，让模型基于最新上下文继续思考
+9. 如果 `Action` 是 `Finish[...]`，说明任务结束，直接返回最终答案
+
+可以把它类比成一个前端里的事件循环：
+
+- `prompt_history` 像持续累积的状态
+- `call_llm()` 像根据当前状态计算“下一步动作”
+- `tools` 像可以触发副作用的异步能力
+- `Observation` 像副作用执行完后回写的新状态
+
+这个 demo 没有引入复杂框架，而是用一个文件把 Agent 最小闭环讲清楚。
+"""
 
 from __future__ import annotations
 
