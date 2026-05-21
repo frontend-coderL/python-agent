@@ -1,38 +1,75 @@
-## 项目说明
+# Python Agent Demo
 
-这是一个最小可运行的 Python 智能旅行助手示例，演示如何通过 `Thought + Action`
-的循环方式完成分步任务。
+一个用于学习 Agent 基本开发方式的 Python demo。
 
-当前示例围绕以下用户请求展开：
+这个项目演示了一个最小但完整的智能体执行流程：
+
+1. 接收用户任务
+2. 让大模型生成 `Thought / Action`
+3. 按 `Action` 调用工具
+4. 把 `Observation` 继续喂给模型
+5. 最终输出 `Finish[...]`
+
+当前示例围绕这句用户请求展开：
 
 ```text
 你好，请帮我查询一下今天北京的天气，然后根据天气推荐一个合适的旅游景点。
 ```
 
-智能体会按如下顺序执行：
+## 你可以学到什么
 
-1. 先调用 `get_weather(city: str)` 查询天气。
-2. 再根据天气结果调用 `get_attraction(city: str, weather: str)` 推荐景点。
-3. 最终输出 `Finish[...]` 形式的答案。
+- 一个最基础的 Agent 行动循环是怎么写的
+- 如何用大模型驱动 `Thought -> Action -> Observation -> Finish`
+- 如何把天气查询、搜索推荐封装成 Agent 可调用工具
+- 如何组织一个轻量但清晰的 Agent 项目结构
+- 如何通过 `.env` 管理模型与工具密钥
 
-## 推荐结构
+## 快速开始
 
-当前项目采用的是 Python agent 项目里比较主流、也比较稳的分层方式：
+### 1. 安装依赖
 
-- `interfaces`：对外入口层，比如 CLI、HTTP、消息消费入口。
-- `agents`：智能体编排层，负责推理循环、提示词、输出解析。
-- `tools`：工具层，暴露给智能体调用的函数接口。
-- `config`：配置层，负责 `.env` 加载和运行时配置管理。
-- `infrastructure`：基础设施层，封装 OpenAI、天气接口等外部依赖。
+项目要求 Python `>=3.12`。
 
-这种结构的优点是：
+```bash
+uv sync
+```
 
-- 入口和核心逻辑解耦，`main.py` 不会越写越胖。
-- 智能体编排和外部 API 调用分离，后续更容易替换模型或天气源。
-- 工具层作为明确的 `seam`，更适合后面扩展多工具、多智能体。
-- 内部结构保持轻量，适合学习和演示基本 agent 开发流程。
+如果你本地没有 `uv`，也可以自行用 `pip` 安装依赖。
 
-## 目录结构
+### 2. 配置环境变量
+
+复制模板文件：
+
+```bash
+cp .env.example .env
+```
+
+然后填写你自己的密钥：
+
+- `TAVILY_API_KEY`
+- `OPENAI_API_KEY`
+- `OPENAI_BASE_URL`
+- `OPENAI_MODEL`
+
+`TAVILY_API_KEY` 可以在 [Tavily 控制台](https://app.tavily.com/home) 获取。
+
+当前示例默认使用 OpenAI 兼容接口接 MiniMax。
+
+### 3. 运行项目
+
+```bash
+uv run python main.py
+```
+
+运行后你会看到完整的循环过程，包括：
+
+- 模型输出的 `Thought / Action`
+- 工具执行后的 `Observation`
+- 最终的 `Final Answer`
+
+## 项目结构
+
+这个 demo 保留了学习 Agent 开发时最常见的几层：
 
 ```text
 python-agent/
@@ -53,65 +90,116 @@ python-agent/
 │   │   ├── registry.py
 │   │   └── weather.py
 │   └── __init__.py
-└── main.py
+├── .env.example
+├── main.py
+└── README.md
 ```
 
-- `main.py`：项目入口文件，只负责启动应用。
-- `app/interfaces/cli.py`：命令行入口，负责装配并运行 demo。
-- `app/agents/travel_assistant/`：旅行助手智能体模块，负责提示词、解析和推理编排。
-- `app/tools/`：提供给智能体直接调用的工具接口。
-- `app/config/`：负责 `.env` 加载和配置管理。
-- `app/infrastructure/`：管理外部模型和天气服务接入。
+各目录职责如下：
 
-## 运行方式
+- `main.py`：项目入口，只负责启动应用
+- `app/interfaces/`：入口层，这里是 CLI 启动逻辑
+- `app/agents/`：Agent 主逻辑，包括 prompt、解析和行动循环
+- `app/tools/`：提供给 Agent 调用的工具
+- `app/infrastructure/`：外部服务接入，比如 LLM 和天气服务
+- `app/config/`：配置与 `.env` 加载
 
-确保当前环境已经安装项目依赖，然后执行：
+## 代码从哪里看起
+
+如果你是第一次看 Agent 项目，建议按这个顺序阅读：
+
+1. [main.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/main.py)
+2. [cli.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/interfaces/cli.py)
+3. [agent.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/agents/travel_assistant/agent.py)
+4. [prompts.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/agents/travel_assistant/prompts.py)
+5. [registry.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/tools/registry.py)
+6. [weather.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/tools/weather.py)
+7. [attraction.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/tools/attraction.py)
+8. [llm.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/infrastructure/llm.py)
+
+## Agent 是怎么工作的
+
+这个 demo 的核心在 [agent.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/agents/travel_assistant/agent.py)。
+
+每一轮大致做这几件事：
+
+1. 把用户请求和历史 `Observation` 拼成 prompt
+2. 调用大模型生成一对 `Thought / Action`
+3. 解析 `Action`
+4. 如果是工具调用，就执行对应工具
+5. 把工具结果记为 `Observation`
+6. 继续下一轮
+7. 如果动作是 `Finish[...]`，就结束任务
+
+这是一种非常典型的 ReAct 风格简化实现。
+
+## 工具说明
+
+### `get_weather(city: str)`
+
+- 文件： [weather.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/tools/weather.py)
+- 作用：查询真实天气
+- 数据来源： [weather.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/infrastructure/weather.py) 中接入的 `wttr.in`
+
+### `get_attraction(city: str, weather: str)`
+
+- 文件： [attraction.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/tools/attraction.py)
+- 作用：根据城市和天气搜索景点推荐
+- 数据来源：Tavily Search API
+- 官网地址：[https://app.tavily.com/home](https://app.tavily.com/home)
+
+## 模型接入说明
+
+模型调用封装在 [llm.py](file:///Users/zhonglvshiqi/Desktop/code-demo/python-stu/python-agent/app/infrastructure/llm.py)。
+
+这里使用的是 OpenAI 兼容客户端，所以理论上你可以替换成任何兼容 OpenAI API 的模型服务。
+
+当前 `.env.example` 中给出的默认示例是：
 
 ```bash
-uv run python main.py
+OPENAI_BASE_URL=https://api.minimaxi.com/v1
+OPENAI_MODEL=MiniMax-M2.7
 ```
 
-项目启动时会自动读取根目录下的 `.env` 文件，你可以把
-`TAVILY_API_KEY`、`OPENAI_API_KEY` 等本地密钥放在其中。
+另外，这里已经启用了：
 
-可以参考项目根目录下的 `.env.example` 创建本地 `.env` 文件。
+```python
+extra_body={"reasoning_split": True}
+```
 
-如果已经配置了 `OPENAI_API_KEY`，程序会优先调用大模型生成
-`Thought / Action`。
-
-## 实现说明
-
-- `AGENT_SYSTEM_PROMPT`：保存在 `app/agents/travel_assistant/prompts.py`。
-- `run_agent()`：保存在 `app/agents/travel_assistant/agent.py`，负责 Thought / Action 主循环。
-- `parse_agent_output()`、`parse_tool_action()` 和 `parse_finish_action()`：保存在 `app/agents/travel_assistant/agent.py`。
-- `get_weather()` 和 `get_attraction()`：保存在 `app/tools/`，作为智能体可调用工具。
-- `load_env_file()`：保存在 `app/config/env.py`，负责启动时加载 `.env`。
-- `call_llm()`：保存在 `app/infrastructure/llm.py`，统一封装 OpenAI 兼容模型调用，当前支持 MiniMax。
-- `query_current_weather_summary()`：保存在 `app/infrastructure/weather.py`，当前通过免费的 `wttr.in` 查询真实天气。
-- 当前流程依赖真实模型输出，不再包含规则兜底逻辑。
-- `get_attraction()`：当前通过 Tavily Search API 检索互联网内容，基于城市和天气生成景点推荐，需要配置 `TAVILY_API_KEY`。
+这样可以减少 MiniMax 把思考内容混进最终正文的情况，让 `Thought / Action` 更容易解析。
 
 ## 示例输出
 
-程序运行后会打印完整轨迹，类似如下：
+程序运行后，输出大致如下：
 
 ```text
 --- 循环 1 ---
 模型输出:
-Thought: 用户先要求查询北京今天的天气，我需要先调用天气工具获取观察结果。
+Thought: 用户需要先查询北京天气，然后根据天气推荐景点。
 Action: get_weather(city="北京")
 Observation: 北京当前天气:Partly Cloudy ，气温22摄氏度
 ========================================
 
 --- 循环 2 ---
 模型输出:
-Thought: 我已经获得天气结果，下一步需要基于天气为北京推荐合适景点。
-Action: get_attraction(city="北京", weather="多云")
-Observation: 在多云天气下，北京最值得去的景点是故宫和中国国家博物馆。
+Thought: 已获得天气信息，现在根据天气推荐景点。
+Action: get_attraction(city="北京", weather="Partly Cloudy")
+Observation: 根据今天北京的天气，为您推荐故宫、颐和园等景点。
 ========================================
 
 --- 循环 3 ---
 模型输出:
-Thought: 我已经获得完整信息，可以直接回答用户。
-Action: Finish[根据查询结果，北京今天天气为多云，气温22摄氏度，推荐前往故宫或中国国家博物馆。]
+Thought: 已收集到足够信息，可以直接回答用户。
+Action: Finish[根据查询结果，北京今天天气为多云，气温22摄氏度，推荐前往故宫或颐和园。]
 ```
+
+## 适合谁
+
+这个项目适合：
+
+- 想理解 Agent 最小运行闭环的人
+- 想学习工具调用型 LLM 应用结构的人
+- 想做 Python Agent 入门练习的人
+
+如果你的目标是生产级系统，这个 demo 还远远不够；但如果你的目标是把 Agent 的基本运行逻辑看清楚，它已经足够直观。
